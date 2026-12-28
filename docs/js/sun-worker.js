@@ -40,9 +40,14 @@ function shadow({ az, alt }) {
   }
   return s;
 }
-const lit = (s, x, y) => { const k = Math.round(y - .5) * W + Math.round(x - .5); return s[k] < 3; };
+/** Un point est au soleil si aucun relief ne le masque et si sa pente n'est pas tournée dos au soleil. */
+function lit({ s, p }, x, y) {
+  const i = Math.round(x - .5), j = Math.round(y - .5), k = j * W + i; if (i < 1 || j < 1 || i > W - 2 || j > H - 2 || p.alt <= 0 || s[k] >= 3) return 0;
+  const gx = (dem[k + 1] - dem[k - 1]) / (2 * CELL), gy = (dem[k + W] - dem[k - W]) / (2 * CELL);
+  return -gx * Math.sin(p.az) * Math.cos(p.alt) + gy * Math.cos(p.az) * Math.cos(p.alt) + Math.sin(p.alt) > 0 ? 1 : 0;
+}
 async function image(ms) {
-  const p = sun(ms), s = shadow(p), im = new ImageData(OUT.w, OUT.h), d = im.data;
+  const { p, s } = mask(ms), im = new ImageData(OUT.w, OUT.h), d = im.data;
   const lx = Math.sin(p.az) * Math.cos(p.alt), ly = -Math.cos(p.az) * Math.cos(p.alt), lz = Math.sin(p.alt);
   for (let j = 0; j < OUT.h; j++) for (let i = 0; i < OUT.w; i++) {
     const k = (j + OUT.y) * W + i + OUT.x, o = (j * OUT.w + i) * 4;
@@ -54,17 +59,15 @@ async function image(ms) {
   return { blob: await c.convertToBlob(), s, p };
 }
 const cache = new Map();
-const mask = ms => { if (!cache.has(ms)) { if (cache.size > 12) cache.delete(cache.keys().next().value); cache.set(ms, shadow(sun(ms))); } return cache.get(ms); };
-let ready;
+const mask = ms => { if (!cache.has(ms)) { if (cache.size > 14) cache.delete(cache.keys().next().value); { const p = sun(ms); cache.set(ms, { s: shadow(p), p }); } } return cache.get(ms); };
+let ready, points = [];
 self.onmessage = async ({ data: q }) => {
   try {
     ready ??= load(q.dem).then(h => dem = h, e => { ready = null; throw e; }); await ready;
-    if (q.cmd === 'image') {
-      const { blob, s, p } = await image(q.ms), a = OUT.x, b = OUT.y, c = a + OUT.w, e = b + OUT.h;
-      const part = q.runs.map(r => { let n = 0; for (const g of r) { const [x, y] = px(g); n += lit(s, x, y); } return n / r.length; });
-      postMessage({ id: q.id, blob, part, alt: p.alt, az: p.az, coords: [[lng(a), lat(b)], [lng(c), lat(b)], [lng(c), lat(e)], [lng(a), lat(e)]] });
-    } else if (q.cmd === 'day') {
-      const P = q.pts.map(px); postMessage({ id: q.id, day: q.times.map(ms => { const s = mask(ms); return P.reduce((n, [x, y]) => n + lit(s, x, y), 0) / P.length; }) });
-    }
+    if (q.cmd === 'points') { points = q.pts.map(px); postMessage({ id: q.id }); } // points des pistes, envoyés une seule fois
+    else if (q.cmd === 'image') {
+      const { blob, p } = await image(q.ms), m = mask(q.ms), a = OUT.x, b = OUT.y, c = a + OUT.w, e = b + OUT.h;
+      postMessage({ id: q.id, blob, lit: Uint8Array.from(points, ([x, y]) => lit(m, x, y)), alt: p.alt, az: p.az, coords: [[lng(a), lat(b)], [lng(c), lat(b)], [lng(c), lat(e)], [lng(a), lat(e)]] });
+    } else if (q.cmd === 'hours') postMessage({ id: q.id, hours: q.times.map(ms => { const m = mask(ms); return Uint8Array.from(points, ([x, y]) => lit(m, x, y)); }) });
   } catch (e) { postMessage({ id: q.id, error: String(e.message || e) }); }
 };

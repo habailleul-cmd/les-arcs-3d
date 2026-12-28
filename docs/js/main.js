@@ -4,8 +4,8 @@ import { map, BASES, setBase, exag, setExag, overview, overviewAll, view, highli
 
 export const app = { items: {}, tabs: [], cardExtras: [], onMapClick: null, map };
 const features = [];
-const fold = f => { $('#panel').classList.toggle('folded', f); document.body.classList.toggle('sheet', !f); $('#fold').innerHTML = icon(f ? 'down' : 'fold'); };
-for (const f of ['route', 'webcams', 'meteo', 'journee']) features.push(import(`./${f}.js`).catch(e => { console.error('module ' + f, e); return null; }));
+export const fold = f => { $('#panel').classList.toggle('folded', f); document.body.classList.toggle('sheet', !f); $('#fold').innerHTML = icon(f ? 'down' : 'fold'); };
+for (const f of ['route', 'soleil', 'meteo', 'webcams', 'journee']) features.push(import(`./${f}.js`).catch(e => { console.error('module ' + f, e); return null; }));
 
 // ---------- panneau ----------
 export function addTab(id, label, ic, el, onshow) {

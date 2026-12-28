@@ -35,7 +35,7 @@ async function showWeather() {
 }
 
 export async function init() {
-  const v = el(`<h2>Prévisions</h2><div id="wx"><p class="mut">Chargement…</p></div><div id="wx-h"></div>
+  const v = el(`<h1>Météo</h1><div id="wx"><p class="mut">Chargement…</p></div><div id="wx-h"></div>
     <h2>Avalanches</h2><p>Les Arcs dépendent du massif <b>Haute-Tarentaise</b>.</p><p><a href="https://meteofrance.com/meteo-montagne/alpes-du-nord/risques-avalanche" target="_blank" rel="noopener">Bulletin d'avalanche (BERA) de Météo-France</a></p>
     <p class="small mut">Météo : <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0)</p>`);
   addTab('meteo', 'Météo', 'cloud', v, showWeather);

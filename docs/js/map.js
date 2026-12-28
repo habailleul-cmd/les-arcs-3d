@@ -1,5 +1,7 @@
 import { store, COLORS, url, mobile } from './util.js';
+export const thumb = t => t.replace('{z}', 13).replace('{x}', 4250).replace('{y}', 2931);
 const ign = (layer, fmt) => `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${layer}&STYLE=normal&FORMAT=image/${fmt}&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}`;
+export const PLAN = ign('GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2', 'png'), OSMT = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 export const SAT = ign('ORTHOIMAGERY.ORTHOPHOTOS', 'jpeg');
 export const DEM = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
 const OSM = '<a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap</a>';
@@ -26,8 +28,8 @@ export const map = new maplibregl.Map({
     sources: {
       satellite: { type: 'raster', tiles: [ign('ORTHOIMAGERY.ORTHOPHOTOS', 'jpeg')], tileSize: 256, maxzoom: 19, attribution: IGN },
       neige: { type: 'raster', tiles: [SAT.replace('https://', 'neige://')], tileSize: 256, maxzoom: 18, attribution: IGN },
-      plan: { type: 'raster', tiles: [ign('GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2', 'png')], tileSize: 256, maxzoom: 18, attribution: IGN },
-      osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19, attribution: OSM },
+      plan: { type: 'raster', tiles: [PLAN], tileSize: 256, maxzoom: 18, attribution: IGN },
+      osm: { type: 'raster', tiles: [OSMT], tileSize: 256, maxzoom: 19, attribution: OSM },
       dem: dem(), demh: dem(),
       pistes: { type: 'geojson', data: url('data/pistes.geojson'), attribution: `Pistes : ${OSM} / <a href="https://openskimap.org" target="_blank">OpenSkiMap</a>` },
       remontees: { type: 'geojson', data: url('data/remontees.geojson') }
@@ -55,16 +57,18 @@ export const map = new maplibregl.Map({
 });
 /** Écouté dès la création de la carte pour ne jamais manquer l'événement. */
 export const styled = new Promise(r => map.once('style.load', r));
-map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
 export const gps = new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true, timeout: 15000 }, trackUserLocation: true, showUserHeading: true, fitBoundsOptions: { maxZoom: 15 } });
 map.addControl(gps, 'top-right');
-map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
+/** Dernière position reçue par le point bleu : évite de rallumer le GPS. */
+export let here = null;
+gps.on('geolocate', e => { here = { coords: e.coords, at: Date.now() }; });
+if (!mobile()) map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
 
 export let exag = store.get('exag', 1.3);
 export function setExag(v) { exag = v; store.set('exag', v); map.setTerrain({ source: 'dem', exaggeration: v }); }
 const vis = (l, v) => map.getLayer(l) && map.setLayoutProperty(l, 'visibility', v ? 'visible' : 'none');
 const paint = (l, o) => { if (map.getLayer(l)) for (const k in o) map.setPaintProperty(l, k, o[k]); };
-let base = 'satellite', routed = false, lifts = true;
+let base = 'neige', routed = false, lifts = true;
 export function showLifts(v) { lifts = v; look(); }
 export function setBase(b) { base = b; store.set('base', b); look(); redrape(); map.once('idle', redrape); }
 /** Quand un trajet est affiché, le reste du domaine s'efface pour le laisser ressortir. */
@@ -93,8 +97,12 @@ export function look() {
 /** MapLibre garde en mémoire l'habillage du relief : on le force à se redessiner. */
 function redrape() { map.terrain?.tileManager?.freeRtt?.(); map.triggerRepaint(); }
 const folded = () => document.querySelector('#panel').classList.contains('folded');
-const pad = () => !mobile() ? { left: document.querySelector('#panel').classList.contains('folded') ? 30 : 372, right: 30, top: 60, bottom: 50 } : { left: 16, right: 16, top: 70, bottom: folded() ? 90 : innerHeight * .52 };
-export function view(bbox, o = {}) { map.fitBounds([[bbox[0], bbox[1]], [bbox[2], bbox[3]]], { padding: pad(), pitch: 58, bearing: 125, duration: 1800, maxZoom: 15.2, ...o }); }
+const pad = () => !mobile() ? { left: folded() ? 30 : 404, right: 80, top: 60, bottom: 50 } : { left: 16, right: 16, top: 76, bottom: folded() ? 100 : innerHeight * .54 };
+export function view(bbox, o = {}) {
+  const p = pad(), c = map.cameraForBounds([[bbox[0], bbox[1]], [bbox[2], bbox[3]]], { padding: p, pitch: 58, bearing: 125, maxZoom: 15, ...o });
+  // le milieu du trajet se place au milieu de la zone visible ; vue inclinée : on recule un peu
+  if (c) map.easeTo({ pitch: 58, bearing: 125, duration: 1800, ...o, center: [(bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2], offset: [(p.left - p.right) / 2, (p.top - p.bottom) / 2], zoom: c.zoom - .3 });
+}
 const frame = (center, zoom, bearing, pitch, o) => { const p = pad(); map.easeTo({ center, zoom: zoom + Math.log2(Math.min(1.5, Math.max(mobile() ? .5 : .45, (innerWidth - p.left) / 1070))), bearing, pitch, offset: [(p.left - p.right) / 2, (p.top - p.bottom) / 2], duration: 1800, ...o }); };
 export const overview = o => frame([6.812, 45.57], 12.75, 125, 60, o);
 export const overviewAll = o => frame([6.752, 45.53], 11.75, 160, 55, o);
@@ -113,3 +121,11 @@ export async function terrainReady() {
   }
   return false;
 }
+/** Filet de sécurité : si la caméra se retrouve sous le relief, plus rien ne s'affiche. On repasse à la verticale, puis on réincline. */
+let blank = 0, saving = false;
+setInterval(async () => {
+  const t = map.terrain?.tileManager; if (saving || document.hidden || !t?.getRenderableTiles) return;
+  blank = t.getRenderableTiles().length ? 0 : blank + 1; if (blank < 2) return;
+  saving = true; const zoom = map.getZoom(), pitch = Math.min(60, map.getPitch()), bearing = map.getBearing(), center = map.getCenter();
+  map.stop(); map.jumpTo({ center, zoom: Math.min(zoom, 12), pitch: 0 }); await terrainReady(); map.easeTo({ center, zoom, pitch, bearing, duration: 900 }); blank = 0; setTimeout(() => saving = false, 1500);
+}, 700);

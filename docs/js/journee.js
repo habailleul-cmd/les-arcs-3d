@@ -49,6 +49,8 @@ function planDay() {
 // ---------- rendez-vous ----------
 let rdvMark;
 const rdv = () => store.get('rdv', null);
+/** Place le rendez-vous à un endroit connu (restaurant). */
+export function setRdv(p, name) { store.set('rdv', { name, time: rdv()?.time || '12:30', p, place: near(p) }); renderRdv(); }
 export const rdvText = r => `Rendez-vous ski${r.name ? ' : ' + r.name : ''} à ${r.time.replace(':', ' h ')}\n${r.place}\nhttps://www.google.com/maps/search/?api=1&query=${r.p[1].toFixed(5)}%2C${r.p[0].toFixed(5)}`;
 function renderRdv() {
   const r = rdv(); rdvMark?.remove(); rdvMark = null;
@@ -82,7 +84,7 @@ export async function init(a) {
   app = a;
   addLine('gpx', { 'line-color': ['get', 'c'], 'line-width': 4 }, 'pistes-name');
   map.addLayer({ id: 'gpx-case', type: 'line', source: 'gpx', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff', 'line-width': 7 } }, 'gpx');
-  v = el(`<h2>Programme de la journée</h2><div class="pick"><label for="pg-from">Départ</label><div><input type="text" id="pg-from"></div><input type="time" id="pg-at" style="width:92px" aria-label="Heure de départ"></div><div id="pg"></div><div id="pg-out"></div>
+  v = el(`<h1>Journée</h1><h2>Programme</h2><div class="pick"><label for="pg-from">Départ</label><div><input type="text" id="pg-from"></div><input type="time" id="pg-at" style="width:116px;margin-left:6px;flex:none" aria-label="Heure de départ"></div><div id="pg"></div><div id="pg-out"></div>
     <h2>Pistes favorites</h2><div id="favs"></div><h2>Rendez-vous</h2><div id="rdv"></div>
     <h2>Ma trace GPX</h2><p class="mut small">Exportez votre journée depuis Strava, Garmin, Skitude… Le fichier reste sur votre ordinateur.</p><button id="gpx-open" style="width:100%">Importer un fichier GPX</button><input type="file" id="gpx-f" accept=".gpx" hidden><div id="gpx"></div>`);
   addTab('jour', 'Journée', 'day', v);

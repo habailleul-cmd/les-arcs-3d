@@ -1,6 +1,6 @@
 import { esc, icon } from './util.js';
 import { map } from './map.js';
-import { card, closeCard, el, addTab } from './main.js';
+import { card } from './main.js';
 // Lecteurs officiels, tels qu'intégrés par lesarcs.com. Positions placées à la main d'après la description officielle.
 const site = 'https://www.lesarcs.com/fr/', player = s => 'https://app.webcam-hd.com/lesarcs/' + s;
 const yt = id => `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1`;
@@ -22,16 +22,15 @@ function open(c) {
     <p class="small mut">Image : Les Arcs. Emplacement approximatif. <a href="${c.url}" target="_blank" rel="noopener">Ouvrir la page officielle</a> si l'image ne s'affiche pas.</p>`, true);
   return box;
 }
+export function show(v) { marks.forEach(m => m.getElement().hidden = !v); }
+export const list = () => `<ul class="list">${CAMS.map((c, i) => `<li><span class="ri cam-i">${icon('cam')}</span><button class="name" data-c="${i}">${esc(c.n)}<small>${c.live ? 'Vidéo en direct' : 'Panorama HD'} · ${c.alt.toLocaleString('fr-FR')} m</small></button></li>`).join('')}</ul>`;
+export function go(i) { const c = CAMS[i]; open(c); map.easeTo({ center: c.p, zoom: Math.max(map.getZoom(), 14), duration: 1500 }); }
+let marks = [];
 export async function init(app) {
-  const marks = CAMS.map(c => {
+  marks = CAMS.map(c => {
     const b = document.createElement('button'); b.className = 'cam'; b.title = 'Webcam ' + c.n; b.setAttribute('aria-label', b.title); b.innerHTML = icon('cam');
-    b.onclick = e => { e.stopPropagation(); open(c); };
+    b.onclick = e => { e.stopPropagation(); if (!app.onMapClick) open(c); };
     return new maplibregl.Marker({ element: b, opacityWhenCovered: '0.35' }).setLngLat(c.p).addTo(map);
   });
-  const v = el(`<h2>Webcams officielles</h2><ul class="list">${CAMS.map((c, i) => `<li><button class="name" data-c="${i}">${esc(c.n)}<small>${c.live ? 'Vidéo en direct' : 'Panorama HD'} · ${c.alt.toLocaleString('fr-FR')} m</small></button></li>`).join('')}</ul>
-    <label><input type="checkbox" checked id="cams-on"> Afficher les caméras sur la carte</label>`);
-  addTab('cams', 'Webcams', 'cam', v);
-  v.onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; const c = CAMS[b.dataset.c]; open(c); map.easeTo({ center: c.p, zoom: Math.max(map.getZoom(), 14), duration: 1500 }); };
-  v.querySelector('#cams-on').onchange = e => marks.forEach(m => m.getElement().hidden = !e.target.checked);
-  app.webcams = { CAMS, open, closeCard };
+  app.webcams = { CAMS, list, go, show };
 }

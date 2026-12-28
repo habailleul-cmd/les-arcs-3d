@@ -1,5 +1,6 @@
 // Survol : la caméra suit un tracé [lng, lat, altitude].
 import { $, dist, icon, mobile } from './util.js';
+import { fold } from './main.js';
 import { map, exag, PIXELS } from './map.js';
 let run = null;
 const STEP = 15;
@@ -32,7 +33,7 @@ export function fly(raw) {
   for (const h of ['dragPan', 'dragRotate', 'scrollZoom']) map[h].disable();
   map.stop(); map.setCenterClampedToGround(false);
   const r = run = { i: 0, speed: 1, play: true, cam: null, last: 0, mark };
-  if (mobile()) { $('#panel').classList.add('folded'); document.body.classList.remove('sheet'); }
+  if (mobile()) fold(true);
   const bar = $('#flybar'); bar.hidden = false;
   bar.innerHTML = `<button class="main" id="fp">Pause</button><input id="fr" type="range" min="0" max="${n - 1}" step="0.1" value="0" aria-label="Avancement du survol"><output id="fa"></output><button id="fs" title="Vitesse">×1</button><button class="icon" id="fx" aria-label="Quitter le survol">${icon('x')}</button>`;
   $('#fp').onclick = () => { if (!r.play && r.i >= n - 1) { r.i = 0; r.cam = null; } r.play = !r.play; $('#fp').textContent = r.play ? 'Pause' : 'Lecture'; };

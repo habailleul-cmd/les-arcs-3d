@@ -110,7 +110,7 @@ export async function init(a) {
     P.push(c.at(-1)); s.b = P.length; lines.push(s); for (let i = s.a; i < s.b; i++) S.push(arcs ? sectorOf(P[i]) : -1);
   }
   addLine('soleil', { 'line-color': '#ffd21f', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 6, 14, 13, 17, 26], 'line-opacity': .85, 'line-blur': 2 }, 'hi');
-  const y = +state.date.slice(0, 4), v = el(`<button id="sun-go" class="main" style="width:100%">Afficher le soleil sur la carte</button>
+  const y = +state.date.slice(0, 4), v = el(`<h1>Soleil</h1><button id="sun-go" class="main" style="width:100%">Afficher le soleil sur la carte</button>
     <div class="chips"><button data-day="${y}-03-01">1er mars</button><button data-day="${y}-03-08">8 mars</button><button data-day="${y}-03-15">15 mars</button><button data-day="${y}-03-22">22 mars</button><button data-day="${y}-03-29">29 mars</button></div><label class="row">Autre date <input id="sd" type="date" class="grow"></label>
     <h2>Où skier au soleil</h2><div id="sun-table"></div><div id="sun-now"></div>
     <p class="mut small">Ombres du relief, calculées d'après la position du soleil. Les nuages et les arbres ne sont pas comptés : en forêt, attendez-vous à plus d'ombre.</p>`);

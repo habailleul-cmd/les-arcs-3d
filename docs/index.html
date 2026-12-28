@@ -17,29 +17,15 @@
 </head>
 <body>
 <div id="map" aria-label="Carte 3D du domaine"></div>
-<aside id="panel">
-  <header>
-    <h1>Les Arcs <span>3D</span></h1>
-    <button id="theme" class="icon" title="Mode clair / sombre" aria-label="Mode clair ou sombre"></button>
-    <button id="fold" class="icon" title="Replier le panneau" aria-label="Replier le panneau"></button>
-  </header>
-  <nav id="tabs" role="tablist"></nav>
-  <div id="views"></div>
-</aside>
-<div id="tools">
-  <div class="group">
-    <button id="v-arcs" title="Vue d'ensemble des Arcs">Les Arcs</button>
-    <button id="v-all" title="Vue d'ensemble de Paradiski (Les Arcs + La Plagne)">Paradiski</button>
-  </div>
-  <div class="group" id="bases" role="radiogroup" aria-label="Fond de carte"></div>
-  <label class="group range">Relief <input id="exag" type="range" min="1" max="2.5" step="0.1"><output id="exag-o"></output></label>
-</div>
-<div id="legend"></div>
-<div id="sunbar" hidden></div>
-<div id="flybar" hidden></div>
-<section id="card" hidden aria-live="polite"></section>
-<div id="toast" role="status"></div>
-<div id="loading"><div><b>Les Arcs 3D</b><p>Chargement du relief et des pistes…</p></div></div>
+<button id="find" class="glass"></button>
+<div id="side"></div>
+<nav id="dock" class="glass"><i id="lens"></i><div id="tabs" role="tablist"></div></nav>
+<aside id="panel" class="glass sheet-glass folded"><div id="grab" aria-hidden="true"><i></i></div><div id="views"></div></aside>
+<div id="sunbar" class="glass" hidden></div>
+<div id="flybar" class="glass" hidden></div>
+<section id="card" class="glass sheet-glass" hidden aria-live="polite"></section>
+<div id="toast" class="glass" role="status"></div>
+<div id="loading"><div><b>Les Arcs</b><p>Chargement du relief et des pistes…</p></div></div>
 <script src="vendor/maplibre-gl.js"></script>
 <script type="module" src="js/main.js"></script>
 </body>

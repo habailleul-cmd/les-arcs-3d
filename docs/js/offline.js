@@ -8,7 +8,28 @@ function tiles(tpl, b, a, z) {
 }
 export const list = () => [...tiles(DEM, WIDE, 7, 12), ...tiles(DEM, BOX, 13, 14), ...tiles(SAT, WIDE, 7, 12), ...tiles(SAT, BOX, 13, 16)];
 export const enabled = 'serviceWorker' in navigator && (location.protocol === 'https:' || new URLSearchParams(location.search).has('sw'));
-if (enabled) navigator.serviceWorker.register(url('sw.js')).catch(e => console.warn('hors ligne', e));
+
+// ---------- mises à jour ----------
+// L'app cherche une nouvelle version à l'ouverture, à chaque retour à l'écran et toutes les minutes, puis s'actualise.
+let reg = null, fresh = false, touched = false;
+const had = enabled && !!navigator.serviceWorker.controller; // faux à la toute première visite
+function apply() { // sans déranger : tout de suite si l'app vient de s'ouvrir ou n'est pas à l'écran, sinon on propose
+  if (document.hidden || !touched) return location.reload();
+  if (document.querySelector('#maj')) return;
+  const b = document.createElement('button'); b.id = 'maj'; b.className = 'main'; b.textContent = 'Nouvelle version : actualiser'; b.onclick = () => location.reload(); document.body.append(b);
+}
+export async function check() {
+  if (!reg) return 'non';
+  try { await reg.update(); } catch { return 'réseau'; }
+  return reg.installing || reg.waiting || fresh ? 'oui' : 'non';
+}
+if (enabled) {
+  for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => touched = true, { once: true, capture: true });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !fresh) { fresh = true; apply(); } });
+  navigator.serviceWorker.register(url('sw.js'), { updateViaCache: 'none' }).then(r => { reg = r; }).catch(e => console.warn('hors ligne', e));
+  document.addEventListener('visibilitychange', () => { if (fresh) location.reload(); else if (!document.hidden) check(); });
+  setInterval(() => { if (!document.hidden) check(); }, 60000);
+}
 
 export function offline(root) {
   if (!enabled) return;
@@ -16,6 +37,9 @@ export function offline(root) {
     const d = store.get('offline', null);
     root.innerHTML = `<h2>Sans réseau</h2><p class="mut small">${d ? `Carte des Arcs enregistrée sur cet appareil le ${new Date(d).toLocaleDateString('fr-FR')}. Itinéraires, fiches et GPS marchent sans réseau.` : 'Enregistrez le relief et les photos des Arcs sur cet appareil avant de partir, en Wi-Fi (environ 25 Mo).'}</p><button style="width:100%">${d ? 'Enregistrer à nouveau' : 'Enregistrer la carte'}</button>`;
     root.querySelector('button').onclick = save;
+    const u = document.createElement('div'); root.append(u); u.innerHTML = '<h2>Version de l’app</h2><p class="mut small"></p><button style="width:100%">Vérifier les mises à jour</button>';
+    fetch(url('version.json')).then(r => r.json()).then(v => u.querySelector('p').textContent = 'Version du ' + new Date(v.date).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) + '. Les nouvelles versions s’installent toutes seules.').catch(() => {});
+    u.querySelector('button').onclick = async () => { const r = await check(); toast(r === 'oui' ? 'Nouvelle version trouvée : installation…' : r === 'réseau' ? 'Pas de réseau : réessayez plus tard.' : 'Vous avez la dernière version.'); };
   };
   const save = async e => {
     const b = e.target, all = list(), c = await caches.open(NAME); let n = 0, bad = 0; b.disabled = true; b.textContent = 'Enregistrement…';

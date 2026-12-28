@@ -112,3 +112,8 @@ body.picking .maplibregl-canvas{cursor:crosshair!important}
 #bases{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}#bases button{background:none;padding:0;font-size:12px;font-weight:600;display:grid;gap:5px;border-radius:18px;overflow:visible}#bases img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:18px;background:var(--fill2);box-shadow:inset 0 0 0 .5px #fff5}#bases .on{color:var(--acc)}#bases .on img{outline:3px solid var(--acc);outline-offset:2px}
 [data-levels]{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}[data-levels] button{justify-content:center;padding:9px 2px;font-size:13.5px;gap:5px}
 #flybar output{white-space:nowrap}#flybar button{padding:10px 14px}#flybar .icon{padding:8px}
+/* de loin : petites pastilles */
+.cam,.folie{transition:width .25s,height .25s,padding .25s}
+.far .cam{width:17px;height:17px;box-shadow:0 1px 4px #0c1c2e59}.far .cam svg{width:10px;height:10px}
+.far .folie{width:23px;height:23px;padding:0;border-width:1.5px;box-shadow:0 1px 6px #d42a5e80}.far .folie span{display:none}.far .folie svg{width:12px;height:12px}
+.far .cam::after,.far .folie::after{content:"";position:absolute;inset:-9px}

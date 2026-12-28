@@ -1,6 +1,6 @@
 import { $, esc, store, km, alt, dur, norm, kind, title, dot, toast, icon, COLORS, url, mobile } from './util.js';
 import { offline } from './offline.js';
-import { map, BASES, SAT, PLAN, OSMT, thumb, gps, setBase, exag, setExag, overview, overviewAll, view, highlight, terrainReady, styled, showLifts } from './map.js';
+import { map, BASES, SAT, PLAN, OSMT, thumb, gps, setBase, exag, setExag, overview, overviewAll, view, highlight, terrainReady, styled, showLifts, hideColors, rankAt } from './map.js';
 
 export const app = { items: {}, tabs: [], cardExtras: [], hits: [], onMapClick: null, map };
 const features = [];
@@ -122,7 +122,7 @@ function settings() {
   $('#legend').onclick = e => {
     const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k, off = !hidden.delete(k); if (off) hidden.add(k); b.setAttribute('aria-pressed', !off);
     const hide = [...hidden].flatMap(h => h === 'autre' ? ['liaison', 'snowpark', 'inconnue', 'horspiste'] : [h]);
-    for (const l of ['pistes', 'pistes-case', 'pistes-name', 'pistes-fill']) map.setFilter(l, ['all', ['==', ['geometry-type'], l === 'pistes-fill' ? 'Polygon' : 'LineString'], ['!', ['in', ['get', 'd'], ['literal', hide]]]]);
+    hideColors(hide);
   };
   v.querySelectorAll('[data-v]').forEach(i => i.onchange = () => ({ lift: showLifts, resto: q => app.restos?.show(q), cam: q => app.webcams?.show(q) })[i.dataset.v](i.checked));
   const sys = matchMedia('(prefers-color-scheme:dark)'), theme = () => { const t = store.get('theme', null); document.documentElement.dataset.theme = t || (sys.matches ? 'dark' : 'light'); for (const b of $('#theme').children) b.classList.toggle('on', b.dataset.t === (t || '')); };
@@ -144,7 +144,12 @@ function side() {
 }
 function clicks() {
   const layers = ['lifts-case', 'pistes-case', 'pistes-fill'];
-  const hit = p => { for (const r of matchMedia('(pointer:coarse)').matches ? [4, 16] : [2, 8]) for (const l of layers) { const f = map.queryRenderedFeatures([[p.x - r, p.y - r], [p.x + r, p.y + r]], { layers: [l] })[0]; if (f && (l !== 'pistes-fill' || r >= 8)) return f.properties.id; } };
+  const hit = p => { // on ne choisit que ce qui est visible à ce zoom
+    const k = rankAt(map.getZoom());
+    for (const r of matchMedia('(pointer:coarse)').matches ? [4, 16] : [2, 8]) for (const l of layers) {
+      const f = map.queryRenderedFeatures([[p.x - r, p.y - r], [p.x + r, p.y + r]], { layers: [l] }).filter(f => f.properties.r <= k).sort((a, b) => a.properties.r - b.properties.r)[0]; if (f && (l !== 'pistes-fill' || r >= 8)) return f.properties.id;
+    }
+  };
   map.on('click', e => {
     if (app.onMapClick) return app.onMapClick(e.lngLat);
     for (const f of app.hits) { const go = f(e.point, matchMedia('(pointer:coarse)').matches ? 14 : 5); if (go) return go(); }

@@ -84,13 +84,14 @@ export async function init(app) {
   map.addLayer({ id: 'route-out', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round', visibility: 'none' }, paint: { 'line-color': '#10161d', 'line-width': 14 } }, 'route-case');
   for (const l of ['route-out', 'route-case', 'route']) map.moveLayer(l, 'pistes-name');
   // gares de départ et d'arrivée des remontées (carte Neige)
-  const ends = Object.values(app.items).filter(i => i.kind !== 'piste' && !['magic_carpet', 'rope_tow'].includes(i.type)).flatMap(i => [i.top, i.bottom]);
-  map.addSource('gares', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'MultiPoint', coordinates: ends } } });
-  map.addLayer({ id: 'lifts-end', type: 'circle', source: 'gares', minzoom: 12, layout: { visibility: 'none' }, paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 2, 14, 4, 17, 8], 'circle-color': '#fff', 'circle-stroke-color': '#2d3640', 'circle-stroke-width': 1.6, 'circle-pitch-alignment': 'map' } }, 'pistes-name');
-  // flèches dans le sens du trajet
-  const c = new OffscreenCanvas(24, 24).getContext('2d'); c.strokeStyle = '#fff'; c.lineWidth = 4; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(8, 5); c.lineTo(16, 12); c.lineTo(8, 19); c.stroke();
-  map.addImage('fleche', c.getImageData(0, 0, 24, 24), { pixelRatio: 2 });
+  const DRAG = ['platter', 'drag_lift', 't-bar'];
+  map.addSource('gares', { type: 'geojson', data: { type: 'FeatureCollection', features: Object.values(app.items).filter(i => i.kind !== 'piste' && !['magic_carpet', 'rope_tow'].includes(i.type)).map(i => ({ type: 'Feature', properties: { r: DRAG.includes(i.type) ? 2 : 1 }, geometry: { type: 'MultiPoint', coordinates: [i.top, i.bottom] } })) } });
+  map.addLayer({ id: 'lifts-end', type: 'circle', source: 'gares', layout: { visibility: 'none' }, paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 1.3, 12.5, 2, 14, 3.4, 17, 7], 'circle-color': '#fff', 'circle-stroke-color': '#2d3640', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 11, .9, 14, 1.6], 'circle-pitch-alignment': 'map' } }, 'pistes-name');
   map.addLayer({ id: 'route-dir', type: 'symbol', source: 'route', layout: { 'symbol-placement': 'line', 'symbol-spacing': 34, 'icon-image': 'fleche', 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'map', 'icon-size': .85 } });
+  // noms des villages, pour se repérer d'un coup d'œil
+  const short = { 'Bourg-Saint-Maurice (funiculaire)': 'Bourg-Saint-Maurice', 'Sommet de l’Aiguille Rouge': 'Aiguille Rouge\n3 226 m' };
+  map.addSource('lieux', { type: 'geojson', data: { type: 'FeatureCollection', features: PLACES.map((q, k) => ({ type: 'Feature', properties: { n: short[q.label] || q.label, k }, geometry: { type: 'Point', coordinates: q.p } })) } });
+  map.addLayer({ id: 'lieux', type: 'symbol', source: 'lieux', layout: { 'text-field': ['get', 'n'], 'text-font': ['b'], 'text-size': ['interpolate', ['linear'], ['zoom'], 11, 12.5, 14, 16], 'text-anchor': 'top', 'text-offset': [0, .7], 'symbol-sort-key': ['get', 'k'], 'text-padding': 4 }, paint: { 'text-color': '#0b1a2b', 'text-halo-color': '#fff', 'text-halo-width': 2.4 } });
   look();
   const row = (k, n) => `<div class="pick"><label for="in-${k}">${n}</label><div><input type="text" id="in-${k}" placeholder="Lieu, piste ou remontée"></div><button class="icon" data-gps="${k}" title="Ma position" aria-label="Utiliser ma position : ${n}">${icon('gps')}</button><button class="icon" data-t="${k}" title="Choisir sur la carte" aria-label="Choisir sur la carte : ${n}">${icon('target')}</button></div>`;
   const v = el(`<h1>Trajet</h1>${row('a', 'Départ')}${row('b', 'Arrivée')}<div class="row"><button id="swap">${icon('swap')} Inverser</button></div>

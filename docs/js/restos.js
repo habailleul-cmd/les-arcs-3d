@@ -33,7 +33,8 @@ export async function init(a) {
   map.addLayer({ id: 'restos', type: 'symbol', source: 'restos', minzoom: 11, layout: { 'icon-image': 'resto', 'icon-size': ['interpolate', ['linear'], ['zoom'], 11, .42, 12.5, .66, 14, .9, 16, 1.1], 'icon-allow-overlap': true, 'symbol-sort-key': ['get', 'o'], 'text-field': ['step', ['zoom'], '', 13.6, ['get', 'n']], 'text-font': ['b'], 'text-size': 12, 'text-anchor': 'top', 'text-offset': [0, 1.2], 'text-optional': true }, paint: { 'text-color': '#8a3c00', 'text-halo-color': '#fff', 'text-halo-width': 1.8 } });
   const f = byId('folie-douce'), b = document.createElement('button'); b.className = 'folie'; b.innerHTML = icon('music') + '<span>La Folie Douce</span>'; b.setAttribute('aria-label', 'La Folie Douce');
   b.onclick = e => { e.stopPropagation(); if (!app.onMapClick) open(f, false); };
-  mark = new maplibregl.Marker({ element: b, anchor: 'bottom', opacityWhenCovered: '0.92', offset: [0, -16] }).setLngLat(f.p).addTo(map);
+  mark = new maplibregl.Marker({ element: b, opacityWhenCovered: '0.92' }).setLngLat(f.p).addTo(map);
+  const place = () => mark.setOffset([0, document.body.classList.contains('far') ? 0 : -34]); map.on('zoom', place); place();
   app.hits.push((p, r) => { const q = map.queryRenderedFeatures([[p.x - r, p.y - r], [p.x + r, p.y + r]], { layers: ['restos'] })[0]; return q && (() => open(byId(q.properties.id), false)); });
   app.restos = { list, open, byId, show, all: RESTOS };
 }

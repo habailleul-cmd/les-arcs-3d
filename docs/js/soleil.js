@@ -1,6 +1,6 @@
 // Mode Soleil : ombres du relief sur la carte, pistes au soleil surlignées, secteurs à privilégier heure par heure.
 import { $, esc, km, title, dot, icon, url, store, dist, mobile } from './util.js';
-import { map, DEM, addLine, setLine, view } from './map.js';
+import { map, DEM, addLine, setLine, view, fade } from './map.js';
 import { addTab, el, select, fold } from './main.js';
 
 /** Instant correspondant à une heure locale des Arcs, quel que soit le fuseau de l'appareil (heure d'été comprise). */
@@ -59,9 +59,9 @@ async function draw() {
       if (!map.getSource('ombre')) { map.addSource('ombre', { type: 'image', url: u, coordinates: q.coords }); map.addLayer({ id: 'ombre', type: 'raster', source: 'ombre', paint: { 'raster-fade-duration': 0 } }, 'pistes-fill'); }
       else map.getSource('ombre').updateImage({ url: u, coordinates: q.coords });
       const old = blobUrl; blobUrl = u; if (old) setTimeout(() => URL.revokeObjectURL(old), 3000);
-      const seg = [];
-      for (const l of lines) for (let i = l.a, s = -1; i <= l.b; i++) { const y = i < l.b && q.lit[i]; if (y && s < 0) s = i; if (!y && s >= 0) { if (i - s > 1) seg.push(P.slice(s, i).map(p => [p[0], p[1]])); s = -1; } }
-      setLine('soleil', [{ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: seg } }]);
+      const seg = { 1: [], 2: [], 3: [] };
+      for (const l of lines) for (let i = l.a, s = -1; i <= l.b; i++) { const y = i < l.b && q.lit[i]; if (y && s < 0) s = i; if (!y && s >= 0) { if (i - s > 1) seg[l.r].push(P.slice(s, i).map(p => [p[0], p[1]])); s = -1; } }
+      setLine('soleil', [1, 2, 3].map(r => ({ type: 'Feature', properties: { r }, geometry: { type: 'MultiLineString', coordinates: seg[r] } })));
       for (const l of ['ombre', 'soleil']) map.setLayoutProperty(l, 'visibility', 'visible');
       result(q, at);
     }
@@ -104,12 +104,12 @@ function goSector(k) { if (mobile()) fold(true); view(SECTORS[k][2], { bearing: 
 export async function init(a) {
   app = a; Object.assign(state, season());
   const g = (await fetch(url('data/pistes.geojson')).then(q => q.json())).features;
-  for (const f of g) if (f.geometry.type === 'LineString') { // un point tous les 35 m : chaque point pèse la même longueur de piste
-    const c = f.geometry.coordinates, s = { id: f.properties.id, a: P.length }, arcs = app.items[s.id].sector === 'arcs';
+  for (const f of g) if (f.geometry.type === 'LineString' && f.properties.m !== 2) { // un point tous les 35 m : chaque point pèse la même longueur de piste
+    const c = f.geometry.coordinates, s = { id: f.properties.id, r: f.properties.r, a: P.length }, arcs = app.items[s.id].sector === 'arcs';
     for (let i = 1; i < c.length; i++) { const n = Math.max(1, Math.round(dist(c[i - 1], c[i]) / STEP)); for (let k = 0; k < n; k++) P.push([0, 1, 2].map(j => c[i - 1][j] + (c[i][j] - c[i - 1][j]) * k / n)); }
     P.push(c.at(-1)); s.b = P.length; lines.push(s); for (let i = s.a; i < s.b; i++) S.push(arcs ? sectorOf(P[i]) : -1);
   }
-  addLine('soleil', { 'line-color': '#ffd21f', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 6, 14, 13, 17, 26], 'line-opacity': .85, 'line-blur': 2 }, 'hi');
+  addLine('soleil', { 'line-color': '#ffd21f', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 8.5, 14, 16, 17, 30], 'line-opacity': fade(.85), 'line-blur': 2 }, 'hi');
   const y = +state.date.slice(0, 4), v = el(`<h1>Soleil</h1><button id="sun-go" class="main" style="width:100%">Afficher le soleil sur la carte</button>
     <div class="chips"><button data-day="${y}-03-01">1er mars</button><button data-day="${y}-03-08">8 mars</button><button data-day="${y}-03-15">15 mars</button><button data-day="${y}-03-22">22 mars</button><button data-day="${y}-03-29">29 mars</button></div><label class="row">Autre date <input id="sd" type="date" class="grow"></label>
     <h2>Où skier au soleil</h2><div id="sun-table"></div><div id="sun-now"></div>

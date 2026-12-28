@@ -41,22 +41,27 @@ export const map = new maplibregl.Map({
       { id: 'plan', type: 'raster', source: 'plan', layout: { visibility: 'none' } },
       { id: 'osm', type: 'raster', source: 'osm', layout: { visibility: 'none' } },
       { id: 'hill', type: 'hillshade', source: 'demh', paint: { 'hillshade-exaggeration': .25, 'hillshade-shadow-color': '#1b2d4a', 'hillshade-illumination-anchor': 'map' } },
-      { id: 'pistes-fill', type: 'fill', source: 'pistes', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': runColor, 'fill-opacity': .32 } },
+      { id: 'pistes-fill', type: 'fill', source: 'pistes', minzoom: 13, paint: { 'fill-color': runColor, 'fill-opacity': .22 } },
       { id: 'hi-fill', type: 'fill', source: 'pistes', filter: ['==', ['get', 'id'], ''], paint: { 'fill-color': '#ffd84a', 'fill-opacity': .5 } },
       { id: 'hi', type: 'line', source: 'pistes', filter: ['==', ['get', 'id'], ''], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffd84a', 'line-width': width(8, 14, 26) } },
       { id: 'pistes-case', type: 'line', source: 'pistes', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff', 'line-width': width(2.6, 6, 14), 'line-opacity': .9 } },
       { id: 'pistes', type: 'line', source: 'pistes', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': runColor, 'line-width': width(1.7, 4, 10) } },
+      { id: 'pistes-dir', type: 'symbol', source: 'pistes', minzoom: 14, layout: { 'symbol-placement': 'line', 'symbol-spacing': 95, 'icon-image': 'fleche', 'icon-size': .62, 'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true } },
       { id: 'hi-lift', type: 'line', source: 'remontees', filter: ['==', ['get', 'id'], ''], layout: { 'line-cap': 'round' }, paint: { 'line-color': '#ffd84a', 'line-width': width(8, 14, 22) } },
       { id: 'lifts-case', type: 'line', source: 'remontees', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#13263a', 'line-width': width(3, 5.5, 9) } },
       { id: 'lifts', type: 'line', source: 'remontees', paint: { 'line-color': '#ffc91f', 'line-width': width(1.5, 2.8, 5) } },
-      { id: 'lifts-tick', type: 'line', source: 'remontees', layout: { visibility: 'none' }, paint: { 'line-color': '#ffffff', 'line-width': width(1, 2, 4), 'line-dasharray': [.6, 5] } },
-      { id: 'pistes-name', type: 'symbol', source: 'pistes', minzoom: 13, filter: ['==', ['geometry-type'], 'LineString'], layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-size': 12, 'text-font': ['b'], 'symbol-spacing': 350, 'text-pitch-alignment': 'viewport' }, paint: { 'text-color': runColor, 'text-halo-color': '#fff', 'text-halo-width': 1.8 } },
-      { id: 'lifts-name', type: 'symbol', source: 'remontees', minzoom: 12, filter: ['!', ['get', 'minor']], layout: { 'symbol-placement': 'line-center', 'text-field': ['get', 'name'], 'text-size': 12, 'text-font': ['b'], 'text-pitch-alignment': 'viewport' }, paint: { 'text-color': '#13263a', 'text-halo-color': '#ffe48a', 'text-halo-width': 1.8 } }
+      { id: 'pistes-name', type: 'symbol', source: 'pistes', minzoom: 13, layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-size': ['interpolate', ['linear'], ['zoom'], 13, 11.5, 16, 14], 'text-font': ['b'], 'symbol-spacing': 520, 'text-pitch-alignment': 'viewport', 'text-padding': 8 }, paint: { 'text-color': runColor, 'text-halo-color': '#fff', 'text-halo-width': 2 } },
+      { id: 'lifts-name', type: 'symbol', source: 'remontees', minzoom: 12.6, filter: ['step', ['zoom'], ['<=', ['get', 'r'], 1], 14, ['<=', ['get', 'r'], 2]], layout: { 'symbol-placement': 'line-center', 'text-field': ['get', 'name'], 'text-size': 11, 'text-font': ['b'], 'text-pitch-alignment': 'viewport', 'text-padding': 6 }, paint: { 'text-color': '#3b4754', 'text-halo-color': '#ffe48a', 'text-halo-width': 1.8 } }
     ]
   }
 });
 /** Écouté dès la création de la carte pour ne jamais manquer l'événement. */
-export const styled = new Promise(r => map.once('style.load', r));
+export const styled = new Promise(r => map.once('style.load', () => {
+  const c = new OffscreenCanvas(24, 24).getContext('2d'); c.strokeStyle = '#fff'; c.lineWidth = 4; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(8, 5); c.lineTo(16, 12); c.lineTo(8, 19); c.stroke();
+  map.addImage('fleche', c.getImageData(0, 0, 24, 24), { pixelRatio: 2 }); filters(); r();
+}));
+/** De loin, webcams et Folie Douce deviennent de petites pastilles. */
+const size = () => document.body.classList.toggle('far', map.getZoom() < 13.4); map.on('zoom', size); size();
 export const gps = new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true, timeout: 15000 }, trackUserLocation: true, showUserHeading: true, fitBoundsOptions: { maxZoom: 15 } });
 map.addControl(gps, 'top-right');
 /** Dernière position reçue par le point bleu : évite de rallumer le GPS. */
@@ -66,6 +71,21 @@ if (!mobile()) map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), '
 
 export let exag = store.get('exag', 1.3);
 export function setExag(v) { exag = v; store.set('exag', v); map.setTerrain({ source: 'dem', exaggeration: v }); }
+// ---------- hiérarchie : l'essentiel de loin, le détail en zoomant (r = 1, 2 ou 3) ----------
+const Z2 = 13, Z3 = 14; // zooms où apparaissent les petites pistes, puis les raccords et variantes
+const upTo = (n, k) => ['case', ['<=', ['get', 'r'], n], k, 0];
+export const fade = k => ['interpolate', ['linear'], ['zoom'], Z2, upTo(1, k), Z2 + .3, upTo(2, k), Z3, upTo(2, k), Z3 + .3, k];
+export const rankAt = z => z < Z2 + .15 ? 1 : z < Z3 + .15 ? 2 : 3;
+const thin = (a, b, c) => { const w = k => ['*', k, ['match', ['get', 'r'], 1, 1, 2, .8, .6]]; return ['interpolate', ['linear'], ['zoom'], 11, w(a), 14, w(b), 17, w(c)]; };
+let off = [];
+/** Masque des couleurs de pistes. */
+export function hideColors(l) { off = l; filters(); }
+function filters() {
+  const ok = ['!', ['in', ['get', 'd'], ['literal', off]]], line = ['==', ['geometry-type'], 'LineString'], main = ['==', ['get', 'm'], 1];
+  for (const l of ['pistes', 'pistes-case']) map.setFilter(l, ['all', line, ok]);
+  map.setFilter('pistes-fill', ['all', ['==', ['geometry-type'], 'Polygon'], ok]); map.setFilter('pistes-dir', ['all', line, ok, main]);
+  map.setFilter('pistes-name', ['all', line, ok, main, ['step', ['zoom'], ['<=', ['get', 'r'], 1], 14, ['<=', ['get', 'r'], 2], 15, true]]);
+}
 const vis = (l, v) => map.getLayer(l) && map.setLayoutProperty(l, 'visibility', v ? 'visible' : 'none');
 const paint = (l, o) => { if (map.getLayer(l)) for (const k in o) map.setPaintProperty(l, k, o[k]); };
 let base = 'neige', routed = false, lifts = true;
@@ -75,20 +95,20 @@ export function setBase(b) { base = b; store.set('base', b); look(); redrape(); 
 export function focusRoute(on) { if (on !== routed) { routed = on; look(); } }
 /** Habillage de la carte selon le fond choisi. */
 export function look() {
-  const n = base === 'neige', o = routed ? (n ? .38 : .5) : 1;
+  const n = base === 'neige', q = routed ? .5 : 1, o = routed ? (n ? .38 : .5) : 1;
   document.body.classList.toggle('neige', n);
   for (const k of ['satellite', 'neige', 'plan', 'osm']) vis(k, k === base);
   paint('hill', n ? { 'hillshade-exaggeration': .55, 'hillshade-shadow-color': '#1d3050', 'hillshade-highlight-color': '#ffffff', 'hillshade-accent-color': '#5b7391' }
     : { 'hillshade-exaggeration': base === 'satellite' ? .2 : .3, 'hillshade-shadow-color': '#1b2d4a', 'hillshade-highlight-color': '#ffffff', 'hillshade-accent-color': '#000000' });
   map.setSky(n ? { 'sky-color': '#a9c0d6', 'horizon-color': '#e8eef4', 'fog-color': '#dfe7ef', 'sky-horizon-blend': .7, 'horizon-fog-blend': .7, 'fog-ground-blend': .6 }
     : { 'sky-color': '#5d9ad3', 'horizon-color': '#dbe9f4', 'fog-color': '#dbe6ef', 'sky-horizon-blend': .6, 'horizon-fog-blend': .6, 'fog-ground-blend': .75 });
-  paint('pistes', { 'line-width': n ? width(1.5, 3.4, 9) : width(1.7, 4, 10), 'line-opacity': o });
-  paint('pistes-case', { 'line-width': n ? width(2.6, 5.4, 13) : width(2.6, 6, 14), 'line-opacity': .9 * o });
-  paint('pistes-fill', { 'fill-opacity': (n ? .2 : .32) * o });
-  paint('lifts-case', { 'line-color': n ? '#ffffff' : '#13263a', 'line-width': n ? width(3, 6, 10) : width(3, 5.5, 9), 'line-opacity': routed ? .6 : 1 });
-  paint('lifts', { 'line-color': n ? '#2d3640' : '#ffc91f', 'line-width': n ? width(1.6, 3.2, 6) : width(1.5, 2.8, 5), 'line-opacity': routed ? .6 : 1 });
-  for (const l of ['lifts', 'lifts-case', 'lifts-name']) vis(l, lifts); vis('lifts-tick', n && lifts); vis('lifts-end', n && lifts); paint('lifts-end', { 'circle-opacity': routed ? .6 : 1, 'circle-stroke-opacity': routed ? .6 : 1 });
-  paint('lifts-tick', { 'line-opacity': routed ? .6 : 1 });
+  paint('pistes', { 'line-width': thin(2.3, 4.6, 10), 'line-opacity': fade(o) });
+  paint('pistes-case', { 'line-width': thin(3.9, 7.4, 14), 'line-opacity': fade(o) });
+  paint('pistes-dir', { 'icon-opacity': o });
+  paint('pistes-fill', { 'fill-opacity': .22 * o });
+  paint('lifts-case', { 'line-color': n ? '#ffffff' : '#13263a', 'line-width': n ? width(2.3, 4, 7) : width(2.3, 4.2, 7), 'line-opacity': fade(q) });
+  paint('lifts', { 'line-color': n ? '#2d3640' : '#ffc91f', 'line-width': n ? width(1, 1.7, 3.4) : width(1.1, 2, 3.8), 'line-opacity': fade(q) });
+  for (const l of ['lifts', 'lifts-case', 'lifts-name']) vis(l, lifts); vis('lifts-end', lifts); paint('lifts-end', { 'circle-opacity': fade(q), 'circle-stroke-opacity': fade(q) });
   paint('lifts-name', { 'text-halo-color': n ? '#ffffff' : '#ffe48a' });
   paint('route', { 'line-color': n ? ['case', ['==', ['get', 't'], 'lift'], '#3a434d', ['get', 'c']] : ['get', 'c'], 'line-width': n ? width(4, 6.5, 11) : 6 });
   paint('route-case', { 'line-color': n ? '#ffffff' : '#fff36b', 'line-width': n ? width(6.5, 9.5, 15) : 14 });

@@ -26,10 +26,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             super().log_message(fmt, *args)
 
 
+class Server(http.server.ThreadingHTTPServer):
+    request_queue_size = 128  # le navigateur demande beaucoup de fichiers d'un coup
+    daemon_threads = True
+
+
 def main():
     show = "--no-open" not in sys.argv
     try:
-        srv = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+        srv = Server(("127.0.0.1", PORT), Handler)
     except OSError:
         try:
             ours = urllib.request.urlopen(URL, timeout=3).headers.get("X-App") == "arcs3d"

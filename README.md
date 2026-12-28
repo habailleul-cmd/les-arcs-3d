@@ -10,7 +10,7 @@ Fermez la fenêtre du Terminal pour quitter. Rien à installer ; il faut interne
 Double-cliquez sur **`Mettre à jour les pistes.command`** (ou `python3 scripts/update_data.py`), puis rechargez la page.
 
 ## Sur téléphone
-L'app est aussi un site (dossier `docs/`, publié avec GitHub Pages). Ouvrez son adresse sur le téléphone, puis « Partager > Sur l'écran d'accueil ».
+L'app est aussi un site (dossier `docs/`, publié avec GitHub Pages). Ouvrez https://habailleul-cmd.github.io/les-arcs-3d/ sur le téléphone, puis « Partager > Sur l'écran d'accueil ».
 Avant de partir, en Wi-Fi : onglet Domaine > « Enregistrer la carte » pour l'utiliser sans réseau.
 Après toute modification des fichiers : `python3 scripts/build_sw.py` (fait automatiquement par la mise à jour des pistes).
 

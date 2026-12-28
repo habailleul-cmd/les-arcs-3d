@@ -11,7 +11,7 @@ Double-cliquez sur **`Mettre à jour les pistes.command`** (ou `python3 scripts/
 
 ## Sur téléphone
 L'app est aussi un site (dossier `docs/`, publié avec GitHub Pages). Ouvrez https://habailleul-cmd.github.io/les-arcs-3d/ sur le téléphone, puis « Partager > Sur l'écran d'accueil ».
-Avant de partir, en Wi-Fi : onglet Domaine > « Enregistrer la carte » pour l'utiliser sans réseau.
+Avant de partir, en Wi-Fi : bouton Calques (en haut à droite) > « Enregistrer la carte » pour l'utiliser sans réseau.
 Après toute modification des fichiers : `python3 scripts/build_sw.py` (fait automatiquement par la mise à jour des pistes).
 
 ## Sources
@@ -21,6 +21,7 @@ Après toute modification des fichiers : `python3 scripts/build_sw.py` (fait aut
 
 ## Bon à savoir
 - Favoris, programme et rendez-vous sont gardés dans le navigateur ; les traces GPX ne quittent pas l'ordinateur.
+- Restaurants : fiches officielles lesarcs.com et peisey-vallandry.com, OpenStreetMap pour La Plagne (`docs/js/restos-data.js`).
 - Webcams : lecteurs officiels de lesarcs.com. Météo : Open-Meteo.
 
 Aucune clé API n'est nécessaire. Les données ne remplacent ni le plan officiel ni l'affichage des pisteurs.

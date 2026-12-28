@@ -98,3 +98,6 @@ table.sun button{width:100%;border:0;border-radius:5px;padding:8px 0;font-size:1
 @media(max-width:760px){body.sun #sunbar{bottom:calc(74px + env(safe-area-inset-bottom))}body.sun.sheet #sunbar{bottom:calc(52dvh + 8px)}body.sun:not(.sheet) .maplibregl-ctrl-bottom-right{bottom:calc(176px + env(safe-area-inset-bottom))}#sunbar{gap:8px 10px}#sunbar input[type=range]{min-width:90px}table.sun tr>th:first-child{width:86px}}
 #sun-when{line-height:1.1;min-width:64px}#sun-when span{display:block;font-size:12px;color:var(--mut)}
 #maj{position:fixed;z-index:15;left:50%;transform:translateX(-50%);top:calc(64px + env(safe-area-inset-top));box-shadow:var(--sh);padding:11px 18px}
+.neige .cam{background:#fff;color:#1b232c;width:32px;height:32px;border-radius:50%;border:0;box-shadow:0 2px 8px #0c1c2e55}.neige .cam:hover{background:#1b232c;color:#fff}.neige .cam svg{width:17px;height:17px}
+.neige .pin{width:32px;height:32px;font-size:15px;background:#fff;color:#10161d;border:3px solid #10161d;box-shadow:0 0 0 2px #fff,0 3px 9px #0006}.neige .pin.b{background:#10161d;color:#fff}
+.neige #legend i.lift{background:#2d3640;box-shadow:0 0 0 1.5px #fff,0 0 0 2.5px #2d3640}

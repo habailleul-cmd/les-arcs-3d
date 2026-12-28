@@ -97,3 +97,4 @@ table.sun button{width:100%;border:0;border-radius:5px;padding:8px 0;font-size:1
 #sp{min-width:42px;padding:7px 0}body.sun #legend{display:none}body.sun #sunbar{bottom:14px}
 @media(max-width:760px){body.sun #sunbar{bottom:calc(74px + env(safe-area-inset-bottom))}body.sun.sheet #sunbar{bottom:calc(52dvh + 8px)}body.sun:not(.sheet) .maplibregl-ctrl-bottom-right{bottom:calc(176px + env(safe-area-inset-bottom))}#sunbar{gap:8px 10px}#sunbar input[type=range]{min-width:90px}table.sun tr>th:first-child{width:86px}}
 #sun-when{line-height:1.1;min-width:64px}#sun-when span{display:block;font-size:12px;color:var(--mut)}
+#maj{position:fixed;z-index:15;left:50%;transform:translateX(-50%);top:calc(64px + env(safe-area-inset-top));box-shadow:var(--sh);padding:11px 18px}

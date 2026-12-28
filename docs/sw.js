@@ -1,7 +1,9 @@
 // Fichier généré par scripts/build_sw.py : ne pas modifier.
-const APP = 'arcs3d-app-6e6a423b6489', TILES = 'arcs3d-vues', FILES = ["./", "data/graphe.json", "data/infos.json", "data/pistes.geojson", "data/remontees.geojson", "icon-180.png", "icon-192.png", "icon-512.png", "js/flight.js", "js/gpx.js", "js/journee.js", "js/main.js", "js/map.js", "js/meteo.js", "js/offline.js", "js/route.js", "js/router.js", "js/soleil.js", "js/sun-worker.js", "js/util.js", "js/webcams.js", "manifest.webmanifest", "style.css", "vendor/fonts/bold/0-255.pbf", "vendor/fonts/bold/256-511.pbf", "vendor/fonts/bold/8192-8447.pbf", "vendor/maplibre-gl.css", "vendor/maplibre-gl.js"];
+const V = 'dec8e1855856', APP = 'arcs3d-app-' + V, TILES = 'arcs3d-vues', FILES = ["./", "data/graphe.json", "data/infos.json", "data/pistes.geojson", "data/remontees.geojson", "icon-180.png", "icon-192.png", "icon-512.png", "js/flight.js", "js/gpx.js", "js/journee.js", "js/main.js", "js/map.js", "js/meteo.js", "js/offline.js", "js/route.js", "js/router.js", "js/soleil.js", "js/sun-worker.js", "js/util.js", "js/webcams.js", "manifest.webmanifest", "style.css", "vendor/fonts/bold/0-255.pbf", "vendor/fonts/bold/256-511.pbf", "vendor/fonts/bold/8192-8447.pbf", "vendor/maplibre-gl.css", "vendor/maplibre-gl.js", "version.json"];
 const HOSTS = ['data.geopf.fr', 's3.amazonaws.com'];
-self.addEventListener('install', e => e.waitUntil(caches.open(APP).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
+self.addEventListener('install', e => e.waitUntil(caches.open(APP).then(c => Promise.all(FILES.map(async f => { // ?v= : jamais une ancienne copie gardée 10 min par GitHub
+  const r = await fetch(f + '?v=' + V, { cache: 'reload' }); if (!r.ok) throw Error(f + ' ' + r.status); await c.put(f, r);
+}))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('arcs3d-app-') && n !== APP).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 let puts = 0;
 async function tile(req) {

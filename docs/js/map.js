@@ -5,6 +5,13 @@ export const DEM = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/
 const OSM = '<a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap</a>';
 const IGN = '<a href="https://geoservices.ign.fr/" target="_blank">© IGN – Géoplateforme</a>';
 const dem = () => ({ type: 'raster-dem', tiles: [DEM], tileSize: 256, maxzoom: 14, encoding: 'terrarium', attribution: 'Relief : <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank">Terrain Tiles</a>' });
+// Carte Neige : chaque photo IGN passe par snow-worker.js avant d'être affichée
+let snow, sid = 0; const jobs = new Map();
+maplibregl.addProtocol('neige', ({ url: u }, abort) => new Promise((ok, ko) => {
+  if (!snow) { snow = [0, 1].map(() => { const w = new Worker(url('js/snow-worker.js')); w.onmessage = ({ data: d }) => { const j = jobs.get(d.id); jobs.delete(d.id); d.error ? j?.[1](Error(d.error)) : j?.[0]({ data: d.out }); }; return w; }); }
+  const id = ++sid; jobs.set(id, [ok, ko]); abort?.signal?.addEventListener('abort', () => { if (jobs.delete(id)) ko(new DOMException('annulé', 'AbortError')); });
+  snow[id % 2].postMessage({ id, url: u.replace('neige://', 'https://') });
+}));
 export const BASES = { satellite: 'Satellite', neige: 'Neige', plan: 'Plan IGN', osm: 'OSM' };
 const width = (a, b, c) => ['interpolate', ['linear'], ['zoom'], 11, a, 14, b, 17, c];
 const runColor = ['match', ['get', 'd'], ...Object.entries(COLORS).flat(), '#8b6fc4'];
@@ -18,6 +25,7 @@ export const map = new maplibregl.Map({
     sky: { 'sky-color': '#5d9ad3', 'horizon-color': '#dbe9f4', 'fog-color': '#dbe6ef', 'sky-horizon-blend': .6, 'horizon-fog-blend': .6, 'fog-ground-blend': .75 },
     sources: {
       satellite: { type: 'raster', tiles: [ign('ORTHOIMAGERY.ORTHOPHOTOS', 'jpeg')], tileSize: 256, maxzoom: 19, attribution: IGN },
+      neige: { type: 'raster', tiles: [SAT.replace('https://', 'neige://')], tileSize: 256, maxzoom: 18, attribution: IGN },
       plan: { type: 'raster', tiles: [ign('GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2', 'png')], tileSize: 256, maxzoom: 18, attribution: IGN },
       osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19, attribution: OSM },
       dem: dem(), demh: dem(),
@@ -27,6 +35,7 @@ export const map = new maplibregl.Map({
     layers: [
       { id: 'bg', type: 'background', paint: { 'background-color': '#f2f6fa' } },
       { id: 'satellite', type: 'raster', source: 'satellite' },
+      { id: 'neige', type: 'raster', source: 'neige', layout: { visibility: 'none' } },
       { id: 'plan', type: 'raster', source: 'plan', layout: { visibility: 'none' } },
       { id: 'osm', type: 'raster', source: 'osm', layout: { visibility: 'none' } },
       { id: 'hill', type: 'hillshade', source: 'demh', paint: { 'hillshade-exaggeration': .25, 'hillshade-shadow-color': '#1b2d4a', 'hillshade-illumination-anchor': 'map' } },
@@ -38,6 +47,7 @@ export const map = new maplibregl.Map({
       { id: 'hi-lift', type: 'line', source: 'remontees', filter: ['==', ['get', 'id'], ''], layout: { 'line-cap': 'round' }, paint: { 'line-color': '#ffd84a', 'line-width': width(8, 14, 22) } },
       { id: 'lifts-case', type: 'line', source: 'remontees', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#13263a', 'line-width': width(3, 5.5, 9) } },
       { id: 'lifts', type: 'line', source: 'remontees', paint: { 'line-color': '#ffc91f', 'line-width': width(1.5, 2.8, 5) } },
+      { id: 'lifts-tick', type: 'line', source: 'remontees', layout: { visibility: 'none' }, paint: { 'line-color': '#ffffff', 'line-width': width(1, 2, 4), 'line-dasharray': [.6, 5] } },
       { id: 'pistes-name', type: 'symbol', source: 'pistes', minzoom: 13, filter: ['==', ['geometry-type'], 'LineString'], layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-size': 12, 'text-font': ['b'], 'symbol-spacing': 350, 'text-pitch-alignment': 'viewport' }, paint: { 'text-color': runColor, 'text-halo-color': '#fff', 'text-halo-width': 1.8 } },
       { id: 'lifts-name', type: 'symbol', source: 'remontees', minzoom: 12, filter: ['!', ['get', 'minor']], layout: { 'symbol-placement': 'line-center', 'text-field': ['get', 'name'], 'text-size': 12, 'text-font': ['b'], 'text-pitch-alignment': 'viewport' }, paint: { 'text-color': '#13263a', 'text-halo-color': '#ffe48a', 'text-halo-width': 1.8 } }
     ]
@@ -52,13 +62,33 @@ map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
 
 export let exag = store.get('exag', 1.3);
 export function setExag(v) { exag = v; store.set('exag', v); map.setTerrain({ source: 'dem', exaggeration: v }); }
-export function setBase(b) {
-  store.set('base', b);
-  for (const k of ['satellite', 'plan', 'osm']) map.setLayoutProperty(k, 'visibility', k === b || (k === 'satellite' && b === 'neige') ? 'visible' : 'none');
-  map.setPaintProperty('satellite', 'raster-opacity', b === 'neige' ? .22 : 1);
-  map.setPaintProperty('satellite', 'raster-saturation', b === 'neige' ? -.9 : 0);
-  map.setPaintProperty('hill', 'hillshade-exaggeration', b === 'neige' ? .6 : b === 'satellite' ? .2 : .3);
-  redrape(); map.once('idle', redrape);
+const vis = (l, v) => map.getLayer(l) && map.setLayoutProperty(l, 'visibility', v ? 'visible' : 'none');
+const paint = (l, o) => { if (map.getLayer(l)) for (const k in o) map.setPaintProperty(l, k, o[k]); };
+let base = 'satellite', routed = false, lifts = true;
+export function showLifts(v) { lifts = v; look(); }
+export function setBase(b) { base = b; store.set('base', b); look(); redrape(); map.once('idle', redrape); }
+/** Quand un trajet est affiché, le reste du domaine s'efface pour le laisser ressortir. */
+export function focusRoute(on) { if (on !== routed) { routed = on; look(); } }
+/** Habillage de la carte selon le fond choisi. */
+export function look() {
+  const n = base === 'neige', o = routed ? (n ? .38 : .5) : 1;
+  document.body.classList.toggle('neige', n);
+  for (const k of ['satellite', 'neige', 'plan', 'osm']) vis(k, k === base);
+  paint('hill', n ? { 'hillshade-exaggeration': .55, 'hillshade-shadow-color': '#1d3050', 'hillshade-highlight-color': '#ffffff', 'hillshade-accent-color': '#5b7391' }
+    : { 'hillshade-exaggeration': base === 'satellite' ? .2 : .3, 'hillshade-shadow-color': '#1b2d4a', 'hillshade-highlight-color': '#ffffff', 'hillshade-accent-color': '#000000' });
+  map.setSky(n ? { 'sky-color': '#a9c0d6', 'horizon-color': '#e8eef4', 'fog-color': '#dfe7ef', 'sky-horizon-blend': .7, 'horizon-fog-blend': .7, 'fog-ground-blend': .6 }
+    : { 'sky-color': '#5d9ad3', 'horizon-color': '#dbe9f4', 'fog-color': '#dbe6ef', 'sky-horizon-blend': .6, 'horizon-fog-blend': .6, 'fog-ground-blend': .75 });
+  paint('pistes', { 'line-width': n ? width(1.5, 3.4, 9) : width(1.7, 4, 10), 'line-opacity': o });
+  paint('pistes-case', { 'line-width': n ? width(2.6, 5.4, 13) : width(2.6, 6, 14), 'line-opacity': .9 * o });
+  paint('pistes-fill', { 'fill-opacity': (n ? .2 : .32) * o });
+  paint('lifts-case', { 'line-color': n ? '#ffffff' : '#13263a', 'line-width': n ? width(3, 6, 10) : width(3, 5.5, 9), 'line-opacity': routed ? .6 : 1 });
+  paint('lifts', { 'line-color': n ? '#2d3640' : '#ffc91f', 'line-width': n ? width(1.6, 3.2, 6) : width(1.5, 2.8, 5), 'line-opacity': routed ? .6 : 1 });
+  for (const l of ['lifts', 'lifts-case', 'lifts-name']) vis(l, lifts); vis('lifts-tick', n && lifts); vis('lifts-end', n && lifts); paint('lifts-end', { 'circle-opacity': routed ? .6 : 1, 'circle-stroke-opacity': routed ? .6 : 1 });
+  paint('lifts-tick', { 'line-opacity': routed ? .6 : 1 });
+  paint('lifts-name', { 'text-halo-color': n ? '#ffffff' : '#ffe48a' });
+  paint('route', { 'line-color': n ? ['case', ['==', ['get', 't'], 'lift'], '#3a434d', ['get', 'c']] : ['get', 'c'], 'line-width': n ? width(4, 6.5, 11) : 6 });
+  paint('route-case', { 'line-color': n ? '#ffffff' : '#fff36b', 'line-width': n ? width(6.5, 9.5, 15) : 14 });
+  paint('route-out', { 'line-width': width(9, 12.5, 19) }); vis('route-out', n);
 }
 /** MapLibre garde en mémoire l'habillage du relief : on le force à se redessiner. */
 function redrape() { map.terrain?.tileManager?.freeRtt?.(); map.triggerRepaint(); }

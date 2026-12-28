@@ -1,5 +1,5 @@
 import { $, esc, store, km, alt, dur, kind, title, dot, icon, toast, dist, COLORS, url } from './util.js';
-import { map, addLine, setLine, view } from './map.js';
+import { map, addLine, setLine, view, focusRoute, look } from './map.js';
 import { addTab, showTab, el, search, pick } from './main.js';
 import { Router, ALL } from './router.js';
 import { fly, stop } from './flight.js';
@@ -28,7 +28,7 @@ export function setEnd(k, v) {
   compute();
 }
 const swatch = s => s.t === 'walk' ? '#ffffff' : s.t === 'lift' ? '#f2b705' : COLORS[router.items[s.g].d] || '#8b6fc4';
-export function drawRoute(r) { setLine('route', r ? r.steps.map(s => ({ type: 'Feature', properties: { c: swatch(s) }, geometry: { type: 'LineString', coordinates: s.pts.map(p => p.slice(0, 2)) } })) : []); }
+export function drawRoute(r) { focusRoute(!!r); setLine('route', r ? r.steps.map(s => ({ type: 'Feature', properties: { c: swatch(s), t: s.t }, geometry: { type: 'LineString', coordinates: s.pts.map(p => p.slice(0, 2)) } })) : []); }
 export const bboxOf = pts => pts.reduce((b, p) => [Math.min(b[0], p[0]), Math.min(b[1], p[1]), Math.max(b[2], p[0]), Math.max(b[3], p[1])], [180, 90, -180, -90]);
 export function stepsHtml(r) {
   return `<ol class="steps">${r.steps.map((s, n) => {
@@ -78,7 +78,17 @@ export async function init(app) {
   router = new Router(await fetch(url('data/graphe.json')).then(r => r.json()), app.items);
   addLine('route', { 'line-color': ['get', 'c'], 'line-width': 6 });
   map.addLayer({ id: 'route-case', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff36b', 'line-width': 14, 'line-opacity': .95 } }, 'route');
-  map.moveLayer('route-case', 'pistes-name'); map.moveLayer('route', 'pistes-name');
+  map.addLayer({ id: 'route-out', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round', visibility: 'none' }, paint: { 'line-color': '#10161d', 'line-width': 14 } }, 'route-case');
+  for (const l of ['route-out', 'route-case', 'route']) map.moveLayer(l, 'pistes-name');
+  // gares de départ et d'arrivée des remontées (carte Neige)
+  const ends = Object.values(app.items).filter(i => i.kind !== 'piste' && !['magic_carpet', 'rope_tow'].includes(i.type)).flatMap(i => [i.top, i.bottom]);
+  map.addSource('gares', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'MultiPoint', coordinates: ends } } });
+  map.addLayer({ id: 'lifts-end', type: 'circle', source: 'gares', minzoom: 12, layout: { visibility: 'none' }, paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 2, 14, 4, 17, 8], 'circle-color': '#fff', 'circle-stroke-color': '#2d3640', 'circle-stroke-width': 1.6, 'circle-pitch-alignment': 'map' } }, 'pistes-name');
+  // flèches dans le sens du trajet
+  const c = new OffscreenCanvas(24, 24).getContext('2d'); c.strokeStyle = '#fff'; c.lineWidth = 4; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(8, 5); c.lineTo(16, 12); c.lineTo(8, 19); c.stroke();
+  map.addImage('fleche', c.getImageData(0, 0, 24, 24), { pixelRatio: 2 });
+  map.addLayer({ id: 'route-dir', type: 'symbol', source: 'route', layout: { 'symbol-placement': 'line', 'symbol-spacing': 34, 'icon-image': 'fleche', 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'map', 'icon-size': .85 } });
+  look();
   const row = (k, n) => `<div class="pick"><label for="in-${k}">${n}</label><div><input type="text" id="in-${k}" placeholder="Lieu, piste ou remontée"></div><button class="icon" data-gps="${k}" title="Ma position" aria-label="Utiliser ma position : ${n}">${icon('gps')}</button><button class="icon" data-t="${k}" title="Choisir sur la carte" aria-label="Choisir sur la carte : ${n}">${icon('target')}</button></div>`;
   const v = el(`${row('a', 'Départ')}${row('b', 'Arrivée')}<div class="row"><button id="swap">${icon('swap')} Inverser</button></div>
     <h2>Pistes acceptées</h2>${levelChips()}

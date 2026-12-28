@@ -1,6 +1,6 @@
 import { $, esc, store, km, alt, dur, norm, kind, title, dot, toast, icon, COLORS, url, mobile } from './util.js';
 import { offline } from './offline.js';
-import { map, BASES, setBase, exag, setExag, overview, overviewAll, view, highlight, terrainReady, styled } from './map.js';
+import { map, BASES, setBase, exag, setExag, overview, overviewAll, view, highlight, terrainReady, styled, showLifts } from './map.js';
 
 export const app = { items: {}, tabs: [], cardExtras: [], onMapClick: null, map };
 const features = [];
@@ -76,7 +76,7 @@ function legend() {
   $('#legend').onclick = e => {
     const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k, off = !hidden.delete(k); if (off) hidden.add(k);
     b.setAttribute('aria-pressed', !off);
-    if (k === 'lift') return ['lifts', 'lifts-case', 'lifts-name'].forEach(l => map.setLayoutProperty(l, 'visibility', off ? 'none' : 'visible'));
+    if (k === 'lift') return showLifts(!off);
     const hide = [...hidden].flatMap(h => h === 'autre' ? ['liaison', 'snowpark', 'inconnue', 'horspiste'] : [h]);
     for (const l of ['pistes', 'pistes-case', 'pistes-name', 'pistes-fill']) map.setFilter(l, ['all', ['==', ['geometry-type'], l === 'pistes-fill' ? 'Polygon' : 'LineString'], ['!', ['in', ['get', 'd'], ['literal', hide]]]]);
   };

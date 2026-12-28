@@ -1,0 +1,32 @@
+// Fonctionnement sans réseau : l'app est gardée sur l'appareil, et le fond de carte des Arcs peut être téléchargé.
+import { store, toast, url } from './util.js';
+import { DEM, SAT } from './map.js';
+const NAME = 'arcs3d-hors-ligne', BOX = [6.752, 45.53, 6.872, 45.62], WIDE = [6.51, 45.3, 7.02, 45.7];
+const T = (lng, lat, z) => { const n = 2 ** z, r = lat * Math.PI / 180; return [Math.floor((lng + 180) / 360 * n), Math.floor((1 - Math.asinh(Math.tan(r)) / Math.PI) / 2 * n)]; };
+function tiles(tpl, b, a, z) {
+  const out = []; for (; a <= z; a++) { const [x0, y1] = T(b[0], b[1], a), [x1, y0] = T(b[2], b[3], a); for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) out.push(tpl.replace('{z}', a).replace('{x}', x).replace('{y}', y)); } return out;
+}
+export const list = () => [...tiles(DEM, WIDE, 7, 12), ...tiles(DEM, BOX, 13, 14), ...tiles(SAT, WIDE, 7, 12), ...tiles(SAT, BOX, 13, 16)];
+export const enabled = 'serviceWorker' in navigator && (location.protocol === 'https:' || new URLSearchParams(location.search).has('sw'));
+if (enabled) navigator.serviceWorker.register(url('sw.js')).catch(e => console.warn('hors ligne', e));
+
+export function offline(root) {
+  if (!enabled) return;
+  const draw = () => {
+    const d = store.get('offline', null);
+    root.innerHTML = `<h2>Sans réseau</h2><p class="mut small">${d ? `Carte des Arcs enregistrée sur cet appareil le ${new Date(d).toLocaleDateString('fr-FR')}. Itinéraires, fiches et GPS marchent sans réseau.` : 'Enregistrez le relief et les photos des Arcs sur cet appareil avant de partir, en Wi-Fi (environ 25 Mo).'}</p><button style="width:100%">${d ? 'Enregistrer à nouveau' : 'Enregistrer la carte'}</button>`;
+    root.querySelector('button').onclick = save;
+  };
+  const save = async e => {
+    const b = e.target, all = list(), c = await caches.open(NAME); let n = 0, bad = 0; b.disabled = true; b.textContent = 'Enregistrement…';
+    navigator.storage?.persist?.();
+    const one = async u => {
+      for (let k = 0; k < 3; k++) try { if (await c.match(u, { ignoreVary: true })) return; const r = await fetch(u); if (!r.ok) throw Error(r.status); await c.put(u, r); return; } catch { await new Promise(r => setTimeout(r, 500 * (k + 1))); }
+      bad++;
+    };
+    await Promise.all(Array.from({ length: 6 }, async () => { while (all.length) { await one(all.pop()); n++; b.textContent = `Enregistrement… ${Math.round(n / (n + all.length) * 100)} %`; } }));
+    if (bad > n * .02) { toast('Enregistrement incomplet : vérifiez le réseau, puis réessayez.'); b.disabled = false; b.textContent = "Reprendre l'enregistrement"; return; }
+    store.set('offline', Date.now()); toast('Carte enregistrée : elle marchera sans réseau.'); draw();
+  };
+  draw();
+}
